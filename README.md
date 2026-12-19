@@ -4,7 +4,7 @@ Unofficial, personal-use Fedora RPM packaging for **[hyprsm](https://github.com/
 
 **Original project:** [hyprwm/hyprsm](https://github.com/hyprwm/hyprsm). hyprsm's source code, documentation, and application bug reports are maintained upstream. **This RPM repository is not affiliated with or maintained by the hyprsm developers.**
 
-> ### This packaging has been 100% vibe coded by Qwen (Codex). Use it at your own discretion.
+> ### This packaging has been 100% vibe coded by Qwen (Local LLM). Use it at your own discretion.
 
 ## Install on Fedora 45
 
