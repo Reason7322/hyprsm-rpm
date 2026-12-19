@@ -23,7 +23,8 @@ Do not copy working directories between agents.
 `6e13e7e1e1481e2ec6657d4ae67435387e1ac635` (upstream has no tags; the
 source tarball is vendored under `sources/`).
 
-Build requirements on Fedora 45: `rpm-build`, `hyprtoolkit-devel`,
+Build requirements on Fedora 45: `rpm-build`, `hyprtoolkit-devel` (from the
+public `lionheartp/Hyprland` COPR, not official Fedora),
 `hyprutils-devel`, `cmake`, `gcc-c++`, `pkgconf-pkg-config`,
 `libdrm-devel`, `pixman-devel`, `libxkbcommon-devel`.
 
