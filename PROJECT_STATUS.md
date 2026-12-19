@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-RPM packaging of hyprsm 0.1.0 (branch qwen/rpm-packaging).
+RPM packaging of hyprsm 0.1.0 plus update automation (branch qwen/rpm-packaging).
 
 ## Last known-good state
 
@@ -19,6 +19,11 @@ RPM packaging of hyprsm 0.1.0 (branch qwen/rpm-packaging).
   GUI runtime launch was NOT performed (outside mission scope).
 - Build prerequisites rpm-build and hyprtoolkit-devel were installed
   by Reason with explicit approval for this mission.
+- Update automation added: .github/workflows/hyprsm-rpm.yml follows the
+  HyprFM-RPM pattern (fedora:45 container, gh/jq, sha256 sidecar, auto-publish
+  to private release tagged rpm-<version>-<shortsha>-1.fc45). Triggers:
+  daily schedule, workflow_dispatch, push to main, PR validation. NOT yet
+  test-run; schedule requires the workflow on default branch (main).
 
 ## Current owner
 
@@ -26,8 +31,8 @@ Qwen (qwen/rpm-packaging).
 
 ## Next action
 
-Checkpoint to handoff and github remotes, then publish the RPM as a
-GitHub release asset.
+Test the workflow via workflow_dispatch on this branch; then Reason decides
+whether to merge qwen/rpm-packaging to main so the daily schedule activates.
 
 ## Important constraints
 

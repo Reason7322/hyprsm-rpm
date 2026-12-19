@@ -1,0 +1,106 @@
+name: Hyprsm RPM (Fedora 45)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 5 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hyprsm-rpm-${{ github.event_name == 'pull_request' && 'validation' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install Fedora build tools
+        run: |
+          dnf -y install git gh jq curl tar xz rpm-build rpmdevtools cmake gcc-c++ \
+            pkgconf-pkg-config hyprtoolkit-devel hyprutils-devel \
+            libdrm-devel pixman-devel libxkbcommon-devel
+
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Find newest upstream commit and version
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit=$(gh api 'repos/hyprwm/hyprsm/commits?per_page=1' --jq '.[0].sha')
+          short=${commit:0:7}
+          date=$(gh api "repos/hyprwm/hyprsm/commits/$commit" --jq '.commit.committer.date' | cut -c1-10)
+          curl -fsSL -o /tmp/hyprsm-src.tar.gz \
+            "https://github.com/hyprwm/hyprsm/archive/$commit.tar.gz"
+          version=$(tar -xzOf /tmp/hyprsm-src.tar.gz "hyprsm-$commit/VERSION" | tr -d '[:space:]')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          release_tag="rpm-$version-$short-1.fc45"
+          if [[ "${{ github.event_name }}" != "pull_request" ]] && gh release view "$release_tag" >/dev/null 2>&1; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "Commit $short already published as $release_tag"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare spec and source
+        if: steps.upstream.outputs.already_published == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+          cp /tmp/hyprsm-src.tar.gz "/tmp/rpmbuild/SOURCES/hyprsm-${{ steps.upstream.outputs.version }}-${{ steps.upstream.outputs.short }}.tar.gz"
+          sed -e "s/^%global commit .*/%global commit ${{ steps.upstream.outputs.commit }}/" \
+              -e "s/^%global shortcommit .*/%global shortcommit ${{ steps.upstream.outputs.short }}/" \
+              -e "s/^%global commitdate .*/%global commitdate ${{ steps.upstream.outputs.date }}/" \
+              -e "s/^Version: .*/Version:        ${{ steps.upstream.outputs.version }}/" \
+              hyprsm.spec > /tmp/rpmbuild/SPECS/hyprsm.spec
+          grep -F "%global commit ${{ steps.upstream.outputs.commit }}" /tmp/rpmbuild/SPECS/hyprsm.spec
+          grep -F "Version:        ${{ steps.upstream.outputs.version }}" /tmp/rpmbuild/SPECS/hyprsm.spec
+
+      - name: Build RPM
+        if: steps.upstream.outputs.already_published == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rpmbuild -ba /tmp/rpmbuild/SPECS/hyprsm.spec --define '_topdir /tmp/rpmbuild'
+          find /tmp/rpmbuild/RPMS -name 'hyprsm-*.rpm' -print
+
+      - name: Inspect result
+        if: steps.upstream.outputs.already_published == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rpmfile=$(find /tmp/rpmbuild/RPMS -name 'hyprsm-[0-9]*.x86_64.rpm' -print -quit)
+          test -n "$rpmfile"
+          rpm -qpl "$rpmfile" | grep -Fx /usr/bin/hyprsm
+          rpm -qpl "$rpmfile" | grep -Fx /usr/share/applications/hyprsm.desktop
+          sha256sum "$rpmfile" > "$rpmfile.sha256"
+
+      - name: Publish private tagged release
+        if: steps.upstream.outputs.already_published == 'false' && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rpmfile=$(find /tmp/rpmbuild/RPMS -name 'hyprsm-[0-9]*.x86_64.rpm' -print -quit)
+          gh release create "${{ steps.upstream.outputs.release_tag }}" "$rpmfile" "$rpmfile.sha256" \
+            --title "hyprsm ${{ steps.upstream.outputs.version }} RPM (Fedora 45 private RPM)" \
+            --notes "Private Fedora 45 RPM built from upstream commit ${{ steps.upstream.outputs.short }} (${{ steps.upstream.outputs.date }}). Unsigned." \
+            --latest

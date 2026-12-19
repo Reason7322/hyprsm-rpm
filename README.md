@@ -32,3 +32,12 @@ Build requirements on Fedora 45: `rpm-build`, `hyprtoolkit-devel`,
 ```
 
 The built RPM is published as a GitHub release asset, not committed here.
+
+## Automation
+
+`.github/workflows/hyprsm-rpm.yml` builds the newest upstream hyprsm commit
+(daily schedule, manual dispatch, and PR validation) inside a Fedora 45
+container and publishes a private release tagged `rpm-<version>-<shortsha>-1.fc45`
+with a sha256 sidecar, following the HyprFM-RPM pattern. The spec in this repo
+is the baseline template; CI rewrites its version/commit pins per build.
+Scheduled runs only execute from the default branch (main).
