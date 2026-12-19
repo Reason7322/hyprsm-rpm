@@ -20,6 +20,25 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
+      - name: Enable hyprtoolkit COPR (lionheartp/Hyprland)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # hyprtoolkit-devel is not in official Fedora repos; it comes from
+          # this public COPR (same source as Reason's host).
+          cat > /etc/yum.repos.d/copr-lionheartp-hyprland.repo <<'REPOEOF'
+          [copr:copr.fedorainfracloud.org:lionheartp:Hyprland]
+          name=Copr repo for Hyprland owned by lionheartp
+          baseurl=https://download.copr.fedorainfracloud.org/results/lionheartp/Hyprland/fedora-$releasever-$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=https://download.copr.fedorainfracloud.org/results/lionheartp/Hyprland/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          REPOEOF
+
       - name: Install Fedora build tools
         run: |
           dnf -y install git gh jq curl tar xz rpm-build rpmdevtools cmake gcc-c++ \
