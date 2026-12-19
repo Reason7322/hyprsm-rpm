@@ -38,7 +38,44 @@ The built RPM is published as a GitHub release asset, not committed here.
 
 `.github/workflows/hyprsm-rpm.yml` builds the newest upstream hyprsm commit
 (daily schedule, manual dispatch, and PR validation) inside a Fedora 45
-container and publishes a private release tagged `rpm-<version>-<shortsha>-1.fc45`
-with a sha256 sidecar, following the HyprFM-RPM pattern. The spec in this repo
-is the baseline template; CI rewrites its version/commit pins per build.
-Scheduled runs only execute from the default branch (main).
+container and publishes a private release tagged `rpm-<version>-<YYYYMMDD>.fc45`
+with a sha256 sidecar, following the HyprFM-RPM pattern. The Release field is
+the upstream commit date so every build has a newer NVR than the previous one
+(required for DNF upgrades). The spec in this repo is the baseline template;
+CI rewrites its version/commit/release pins per build. Scheduled runs only
+execute from the default branch (main).
+
+## Local DNF mirror (optional)
+
+To get `dnf upgrade hyprsm` (or plain `dnf update`) from the automated builds,
+mirror the latest release locally, following the HyprFM private-repo pattern:
+
+1. Install the repo file (needs sudo):
+
+   ```sh
+   sudo install -D /dev/stdin /etc/yum.repos.d/hyprsm-private.repo <<EOF
+   [hyprsm-private]
+   name=hyprsm RPM (public GitHub release mirror)
+   baseurl=file://$HOME/.local/share/hyprsm-rpm-repo
+   enabled=1
+   gpgcheck=0
+   metadata_expire=1h
+   EOF
+   ```
+
+2. Install the user timer/service (no sudo), replacing @SYNC_SCRIPT@ with the
+   absolute path to `hyprsm-sync.sh`:
+
+   ```sh
+   mkdir -p ~/.config/systemd/user
+   sed "s|@SYNC_SCRIPT@|$PWD/hyprsm-sync.sh|" hyprsm-private-sync.service.example \
+     > ~/.config/systemd/user/hyprsm-private-sync.service
+   cp hyprsm-private-sync.timer.example ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now hyprsm-private-sync.timer
+   ```
+
+3. Run `./hyprsm-sync.sh` once, then `dnf upgrade hyprsm`.
+
+RPMs are SHA-256 checked on download but not GPG-signed; the repo file uses
+`gpgcheck=0` accordingly.
