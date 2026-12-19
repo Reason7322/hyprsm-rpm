@@ -34,6 +34,11 @@ RPM packaging of hyprsm 0.1.0 plus update automation (branch qwen/rpm-packaging)
   into a local file:// DNF repo (HyprFM pattern); repo/service/timer examples
   included. Older releases rpm-0.1.0-6e13e7e-1.fc45 and v0.1.0 use the old
   scheme and can be deleted.
+- Live-verified on Reason's machine: PRs #3/#4 merged; repo file installed,
+  hyprsm-sync.sh verified (sha256 + NVR + mirror), and dnf upgraded
+  0.1.0-1.fc45 -> 0.1.0-20261219.fc45 from hyprsm-private. README rewritten
+  in the HyprFM-RPM style (user install steps, mirror setup, files table,
+  limitations); includes the corrected timer install line.
 
 ## Current owner
 
@@ -41,9 +46,9 @@ Qwen (qwen/rpm-packaging).
 
 ## Next action
 
-Merge the date-based Release PR; confirm CI publishes rpm-0.1.0-<date>.fc45;
-then test hyprsm-sync.sh against it and hand Reason the repo-file/timer
-install commands.
+Nothing pending on the Qwen side. Reason is fixing the timer unit name on his
+machine (cp .example -> real name); optional cleanup: delete superseded
+releases v0.1.0 and rpm-0.1.0-6e13e7e-1.fc45.
 
 ## Important constraints
 
