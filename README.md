@@ -8,9 +8,9 @@ Unofficial, personal-use Fedora RPM packaging for **[hyprsm](https://github.com/
 
 ## Install on Fedora 45
 
-**Requirements:** Fedora 45, x86_64. The repository is **private**, so downloading releases requires a GitHub login (web UI) or an authenticated `gh` CLI.
+**Requirements:** Fedora 45, x86_64. **No GitHub account or authentication is required.**
 
-1. Open the **[latest RPM release](https://github.com/Reason7322/hyprsm-rpm/releases/latest)** (or run `gh release download --repo Reason7322/hyprsm-rpm --pattern 'hyprsm-*.x86_64.rpm' --dir "$HOME/Downloads"`).
+1. Open the **[latest RPM release](https://github.com/Reason7322/hyprsm-rpm/releases/latest)**.
 2. Under **Assets**, download the main `hyprsm-<version>-<YYYYMMDD>.fc45.x86_64.rpm` file (not the checksum file). For example, for version 0.1.0-20261219:
 
    ```bash
@@ -30,12 +30,12 @@ Unofficial, personal-use Fedora RPM packaging for **[hyprsm](https://github.com/
 
 ## Optional: configure DNF updates
 
-This repository publishes RPMs through **private GitHub Releases**, but it does **not** host a directly usable DNF repository. The included script creates a small local DNF mirror and can refresh it daily. Because the repository is private, the sync authenticates through the `gh` CLI.
+This repository publishes RPMs through **public GitHub Releases**, but it does **not** host a directly usable DNF repository. The included script creates a small local DNF mirror and can refresh it daily. It downloads through HTTPS and does not require a GitHub account.
 
 ### 1. Prepare the local mirror
 
 ```bash
-sudo dnf install git gh jq createrepo_c
+sudo dnf install git curl jq createrepo_c
 
 mkdir -p "$HOME/Projects"
 git clone https://github.com/Reason7322/hyprsm-rpm.git "$HOME/Projects/hyprsm-rpm"
@@ -116,7 +116,7 @@ sudo dnf upgrade
 | `build.sh` | Local manual build using the vendored source tarball |
 | `sources/` | Vendored upstream commit tarball (build baseline) |
 | `.github/workflows/hyprsm-rpm.yml` | Upstream commit check, RPM build, and release publishing |
-| `hyprsm-sync.sh` | Latest-release download (via `gh`), checksum verification, and local DNF mirror refresh |
+| `hyprsm-sync.sh` | Public release download, checksum verification, and local DNF mirror refresh |
 | `hyprsm-private.repo.example` | Local DNF repository template |
 | `hyprsm-private-sync.service.example` | systemd user service template |
 | `hyprsm-private-sync.timer.example` | Daily synchronization timer template |
@@ -126,7 +126,6 @@ sudo dnf upgrade
 - **Unofficial, community-available packaging.** This is not an official Fedora RPM, COPR, or upstream hyprsm distribution.
 - Currently built for **Fedora 45 x86_64 only**; other Fedora versions need separate builds and testing.
 - The local DNF repo uses **`gpgcheck=0`**. RPMs are **not GPG-signed**. The sync script checks the package against a SHA-256 checksum published alongside it, but this does **not** provide independent publisher authentication. Use at your own discretion.
-- The repository is **private**; release downloads and mirror syncs require GitHub authentication (`gh`).
 - `hyprtoolkit-devel` comes from a **third-party COPR** (`lionheartp/Hyprland`), not official Fedora repositories; changes there can break builds.
 - At most one build per upstream version per day (date-based release numbers); multiple upstream commits on the same day share a single build.
 - New upstream commits may introduce build failures or runtime regressions. A successful automated build is not proof that all application features were tested (0.1.0 was manually installed and launched by the owner; later builds have only automated checks).

@@ -39,6 +39,10 @@ RPM packaging of hyprsm 0.1.0 plus update automation (branch qwen/rpm-packaging)
   0.1.0-1.fc45 -> 0.1.0-20261219.fc45 from hyprsm-private. README rewritten
   in the HyprFM-RPM style (user install steps, mirror setup, files table,
   limitations); includes the corrected timer install line.
+- Reason's timer is enabled (next run daily midnight CET). Reason made the
+  repository public; hyprsm-sync.sh reverted to anonymous curl (HyprFM
+  pattern, re-tested against the public repo) and README wording updated
+  accordingly (no GitHub account required).
 
 ## Current owner
 
@@ -46,9 +50,8 @@ Qwen (qwen/rpm-packaging).
 
 ## Next action
 
-Nothing pending on the Qwen side. Reason is fixing the timer unit name on his
-machine (cp .example -> real name); optional cleanup: delete superseded
-releases v0.1.0 and rpm-0.1.0-6e13e7e-1.fc45.
+Nothing pending on the Qwen side. Optional cleanup: delete superseded
+releases v0.1.0 and rpm-0.1.0-6e13e7e-1.fc45 (now publicly visible).
 
 ## Important constraints
 
