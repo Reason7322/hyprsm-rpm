@@ -50,6 +50,9 @@ execute from the default branch (main).
 To get `dnf upgrade hyprsm` (or plain `dnf update`) from the automated builds,
 mirror the latest release locally, following the HyprFM private-repo pattern:
 
+Prerequisite: an authenticated `gh` CLI (the repo is private, so the sync
+script uses `gh api`/`gh release download` instead of anonymous curl).
+
 1. Install the repo file (needs sudo):
 
    ```sh
