@@ -73,7 +73,7 @@ script uses `gh api`/`gh release download` instead of anonymous curl).
    mkdir -p ~/.config/systemd/user
    sed "s|@SYNC_SCRIPT@|$PWD/hyprsm-sync.sh|" hyprsm-private-sync.service.example \
      > ~/.config/systemd/user/hyprsm-private-sync.service
-   cp hyprsm-private-sync.timer.example ~/.config/systemd/user/
+   cp hyprsm-private-sync.timer.example ~/.config/systemd/user/hyprsm-private-sync.timer
    systemctl --user daemon-reload
    systemctl --user enable --now hyprsm-private-sync.timer
    ```
