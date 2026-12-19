@@ -1,0 +1,6 @@
+[Unit]
+Description=Refresh local hyprsm RPM mirror from public GitHub releases
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash @SYNC_SCRIPT@

@@ -59,11 +59,14 @@ jobs:
           commit=$(gh api 'repos/hyprwm/hyprsm/commits?per_page=1' --jq '.[0].sha')
           short=${commit:0:7}
           date=$(gh api "repos/hyprwm/hyprsm/commits/$commit" --jq '.commit.committer.date' | cut -c1-10)
+          # Date-based Release so every build has a strictly newer NVR than
+          # the previous day's, which local DNF mirrors need for upgrades.
+          rpm_release=${date//-/}
           curl -fsSL -o /tmp/hyprsm-src.tar.gz \
             "https://github.com/hyprwm/hyprsm/archive/$commit.tar.gz"
           version=$(tar -xzOf /tmp/hyprsm-src.tar.gz "hyprsm-$commit/VERSION" | tr -d '[:space:]')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          release_tag="rpm-$version-$short-1.fc45"
+          release_tag="rpm-$version-$rpm_release.fc45"
           if [[ "${{ github.event_name }}" != "pull_request" ]] && gh release view "$release_tag" >/dev/null 2>&1; then
             echo "already_published=true" >> "$GITHUB_OUTPUT"
             echo "Commit $short already published as $release_tag"
@@ -73,6 +76,7 @@ jobs:
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "short=$short" >> "$GITHUB_OUTPUT"
           echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "rpm_release=$rpm_release" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
 
@@ -87,9 +91,11 @@ jobs:
               -e "s/^%global shortcommit .*/%global shortcommit ${{ steps.upstream.outputs.short }}/" \
               -e "s/^%global commitdate .*/%global commitdate ${{ steps.upstream.outputs.date }}/" \
               -e "s/^Version: .*/Version:        ${{ steps.upstream.outputs.version }}/" \
+              -e "s/^Release: .*/Release:        ${{ steps.upstream.outputs.rpm_release }}%{?dist}/" \
               hyprsm.spec > /tmp/rpmbuild/SPECS/hyprsm.spec
           grep -F "%global commit ${{ steps.upstream.outputs.commit }}" /tmp/rpmbuild/SPECS/hyprsm.spec
           grep -F "Version:        ${{ steps.upstream.outputs.version }}" /tmp/rpmbuild/SPECS/hyprsm.spec
+          grep -F "Release:        ${{ steps.upstream.outputs.rpm_release }}%{?dist}" /tmp/rpmbuild/SPECS/hyprsm.spec
 
       - name: Build RPM
         if: steps.upstream.outputs.already_published == 'false'

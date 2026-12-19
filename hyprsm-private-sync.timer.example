@@ -1,0 +1,10 @@
+[Unit]
+Description=Check public hyprsm RPM releases daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=hyprsm-private-sync.service
+
+[Install]
+WantedBy=timers.target
