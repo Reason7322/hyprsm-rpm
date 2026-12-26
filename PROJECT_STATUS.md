@@ -91,6 +91,15 @@ ABI change and republish a compatible RPM (mission authorized by Reason).
   NVR hyprsm-0.1.0-20261219.1.fc45; requires libhyprtoolkit.so.9()(64bit)
   and libhyprutils.so.13()(64bit); body records fingerprint
   hyprtoolkit-devel-0.9.0-1.fc45 + hyprutils-devel-0.14.5-1.fc45.
+- Incident: the first fingerprinted run compared only the BASE tag's body
+  for the recorded fingerprint. The legacy base release has none, so the
+  post-merge run rebuilt and published rpm-0.1.0-20261219.2.fc45
+  (duplicate of .1: same commit/deps). Fixed: the workflow now looks up the
+  NEWEST existing release for the commit-date (gh release list + sort -V)
+  and reads its fingerprint. Mock-tested: real state (base legacy + .1/.2
+  recorded) skips; concatenated record skips; legacy-only rebuilds .1;
+  changed deps rebuild .2; base-recorded future state skips. .2 remains
+  published (deleting it is Reason's call); the mirror syncs .2 as latest.
 - Local mirror verified (2026-12-26): hyprsm-sync.sh mirrored the .1
   release (sha256 OK, NVR check OK, createrepo updated); dnf repoquery
   shows hyprsm-0.1.0-20261219.1.fc45 available via hyprsm-private. The

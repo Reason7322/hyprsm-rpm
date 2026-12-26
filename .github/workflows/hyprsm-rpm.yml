@@ -88,13 +88,18 @@ jobs:
           rpm_release_full=$rpm_release
           already_published=false
           if [[ "${{ github.event_name }}" != "pull_request" ]] && gh release view "$base_tag" >/dev/null 2>&1; then
-            # Skip only when the existing release recorded the same dependency
-            # fingerprint; otherwise rebuild with a .N release suffix. Releases
-            # published before fingerprinting recorded nothing, so they are
-            # rebuilt once to pick up current dependencies.
+            # Skip only when the NEWEST existing release for this commit-date
+            # (base or highest .N suffix) recorded the same dependency
+            # fingerprint; otherwise rebuild with a .N release suffix. The
+            # legacy base release records no fingerprint, so suffixed releases
+            # carry the record; checking only the base tag would rebuild
+            # forever.
+            newest_tag=$(gh release list -L 100 --json tagName --jq '.[].tagName' \
+              | grep -E "^rpm-${version}-${rpm_release}(\.[0-9]+)?\.fc45$" | sort -V | tail -1)
+            [[ -n "$newest_tag" ]] || newest_tag=$base_tag
             # Non-anchored match: the fingerprint line is indented inside the
             # YAML block scalar, so it carries leading spaces in the notes body.
-            recorded=$(gh release view "$base_tag" --json body --jq .body | sed -n 's/.*Dependency fingerprint: //p')
+            recorded=$(gh release view "$newest_tag" --json body --jq .body | sed -n 's/.*Dependency fingerprint: //p')
             # Compare with all whitespace removed: the 20261219.1 release
             # recorded the packages concatenated (dnf5 quirk); current
             # fingerprints are space-separated. Normalizing keeps the two
@@ -103,13 +108,13 @@ jobs:
             fingerprint_norm=${fingerprint//[[:space:]]/}
             if [[ -n "$recorded_norm" && "$recorded_norm" == "$fingerprint_norm" ]]; then
               already_published=true
-              echo "Commit $short already published as $base_tag with unchanged dependencies"
+              echo "Commit $short already published as $newest_tag with unchanged dependencies"
             else
               n=1
               while gh release view "rpm-$version-$rpm_release.$n.fc45" >/dev/null 2>&1; do n=$((n+1)); done
               release_tag="rpm-$version-$rpm_release.$n.fc45"
               rpm_release_full="$rpm_release.$n"
-              echo "Commit $short published as $base_tag but dependencies changed; rebuilding as $release_tag"
+              echo "Commit $short published as $newest_tag but dependencies changed; rebuilding as $release_tag"
             fi
           fi
           echo "already_published=$already_published" >> "$GITHUB_OUTPUT"
