@@ -28,6 +28,10 @@ State: implemented and locally tested on branch qwen/rpm-packaging.
   matches future ones without a spurious rebuild. Local mirror verified:
   hyprsm-sync.sh mirrored the .1 release; dnf sees it; installed packages
   untouched. Details and evidence in PROJECT_STATUS.md.
+- Second fix after that: fingerprint lookup now reads the NEWEST
+  commit-date release (base or highest .N), because the legacy base release
+  never records one (the first such lookup published a duplicate .2).
+  Mock-tested across five states; PROJECT_STATUS.md has the incident note.
 - Out of scope here: installing/upgrading on Reason's machine (his step).
 
 One potential next action: none on the Qwen side; awaiting Reason's decision
