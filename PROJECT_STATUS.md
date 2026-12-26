@@ -100,14 +100,17 @@ ABI change and republish a compatible RPM (mission authorized by Reason).
   recorded) skips; concatenated record skips; legacy-only rebuilds .1;
   changed deps rebuild .2; base-recorded future state skips. .2 remains
   published (deleting it is Reason's call); the mirror syncs .2 as latest.
+  Confirmed in real CI: run 51999432572 skipped with "already published
+  as rpm-0.1.0-20261219.2.fc45 with unchanged dependencies"; no .3 created.
 - Local mirror verified (2026-12-26): hyprsm-sync.sh mirrored the .1
-  release (sha256 OK, NVR check OK, createrepo updated); dnf repoquery
-  shows hyprsm-0.1.0-20261219.1.fc45 available via hyprsm-private. The
-  installed package was NOT touched: still hyprsm-0.1.0-20261219.fc45 with
-  hyprtoolkit 0.8.0-2.fc45 / hyprutils 0.14.5-1.fc45 installed (consistent:
-  installed hyprsm requires .so.8, satisfied by installed hyprtoolkit 0.8).
+  and .2 releases (sha256 OK, NVR check OK, createrepo updated); dnf
+  repoquery shows hyprsm-0.1.0-20261219.2.fc45 available via
+  hyprsm-private (highest NVR). The installed package was NOT touched:
+  still hyprsm-0.1.0-20261219.fc45 with hyprtoolkit 0.8.0-2.fc45 /
+  hyprutils 0.14.5-1.fc45 installed (consistent: installed hyprsm requires
+  .so.8, satisfied by installed hyprtoolkit 0.8).
 - Reason's upgrade path (his step, not performed here): `sudo dnf upgrade`
-  should pull hyprsm-0.1.0-20261219.1.fc45 and hyprtoolkit 0.9.0 together;
+  should pull hyprsm-0.1.0-20261219.2.fc45 and hyprtoolkit 0.9.0 together;
   GUI runtime verification remains separate.
 
 ## Current owner

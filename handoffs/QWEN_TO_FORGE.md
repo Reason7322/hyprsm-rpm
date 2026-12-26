@@ -32,6 +32,8 @@ State: implemented and locally tested on branch qwen/rpm-packaging.
   commit-date release (base or highest .N), because the legacy base release
   never records one (the first such lookup published a duplicate .2).
   Mock-tested across five states; PROJECT_STATUS.md has the incident note.
+  Real-CI confirmation: post-fix run skipped with "already published as
+  rpm-0.1.0-20261219.2.fc45 with unchanged dependencies"; no .3 created.
 - Out of scope here: installing/upgrading on Reason's machine (his step).
 
 One potential next action: none on the Qwen side; awaiting Reason's decision
