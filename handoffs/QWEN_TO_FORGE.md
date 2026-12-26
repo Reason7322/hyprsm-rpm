@@ -19,11 +19,16 @@ State: implemented and locally tested on branch qwen/rpm-packaging.
   a `.N` suffix when they change (legacy releases rebuild once). Sync
   script accepts `.N` tags. Logic exercised with mocked gh/dnf across five
   scenarios; all passed. Details in PROJECT_STATUS.md.
-- Pending at handoff: merge to main triggers CI publish of
-  rpm-0.1.0-20261219.1.fc45; then verify published RPM requires and local
-  mirror consumption (hyprsm-sync.sh).
+- Done after handoff: PR #8/#9 merged; CI published
+  rpm-0.1.0-20261219.1.fc45 (requires libhyprtoolkit.so.9). First CI attempt
+  failed at the new Inspect step because rpmbuild cleans BUILDROOT contents;
+  fixed by extracting the binary from the RPM (rpm2cpio) for the smoke test.
+  Also fixed a dnf5 repoquery newline quirk that concatenated fingerprints;
+  comparison is now whitespace-normalized so the first fingerprinted release
+  matches future ones without a spurious rebuild. Local mirror verified:
+  hyprsm-sync.sh mirrored the .1 release; dnf sees it; installed packages
+  untouched. Details and evidence in PROJECT_STATUS.md.
 - Out of scope here: installing/upgrading on Reason's machine (his step).
 
-One potential next action: if CI fails, inspect the run log under
-.github/workflows/hyprsm-rpm.yml (fingerprint step is the new failure
-point) and repair the observed error only.
+One potential next action: none on the Qwen side; awaiting Reason's decision
+on the local upgrade.

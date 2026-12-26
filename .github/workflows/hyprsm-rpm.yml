@@ -71,9 +71,18 @@ jobs:
           # lionheartp COPR). A bump of either usually changes the sonames the
           # RPM requires, so an existing release for this commit must be
           # rebuilt even though its tag already exists.
-          fingerprint=$(dnf repoquery --qf '%{name}-%{version}-%{release}' \
-            --latest-limit=1 hyprtoolkit-devel hyprutils-devel | sort | tr '\n' ' ' | sed 's/ $//')
-          [[ -n "$fingerprint" ]] || { echo "Could not resolve dependency versions" >&2; exit 1; }
+          # Built per package: dnf5 repoquery omits trailing newlines, so a
+          # multi-spec query concatenates results onto one line.
+          fingerprint=""
+          for dep in hyprtoolkit-devel hyprutils-devel; do
+            dep_version=$(dnf repoquery --qf '%{version}-%{release}' \
+              --latest-limit=1 "$dep" 2>/dev/null | head -1)
+            [[ "$dep_version" =~ ^[0-9] ]] || {
+              echo "Could not resolve $dep version" >&2
+              exit 1
+            }
+            fingerprint="${fingerprint:+$fingerprint }$dep-$dep_version"
+          done
           base_tag="rpm-$version-$rpm_release.fc45"
           release_tag=$base_tag
           rpm_release_full=$rpm_release
@@ -86,7 +95,13 @@ jobs:
             # Non-anchored match: the fingerprint line is indented inside the
             # YAML block scalar, so it carries leading spaces in the notes body.
             recorded=$(gh release view "$base_tag" --json body --jq .body | sed -n 's/.*Dependency fingerprint: //p')
-            if [[ "$recorded" == "$fingerprint" ]]; then
+            # Compare with all whitespace removed: the 20261219.1 release
+            # recorded the packages concatenated (dnf5 quirk); current
+            # fingerprints are space-separated. Normalizing keeps the two
+            # comparable without forcing an extra rebuild.
+            recorded_norm=${recorded//[[:space:]]/}
+            fingerprint_norm=${fingerprint//[[:space:]]/}
+            if [[ -n "$recorded_norm" && "$recorded_norm" == "$fingerprint_norm" ]]; then
               already_published=true
               echo "Commit $short already published as $base_tag with unchanged dependencies"
             else

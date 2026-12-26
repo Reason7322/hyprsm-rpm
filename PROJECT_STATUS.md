@@ -46,7 +46,7 @@ ABI change and republish a compatible RPM (mission authorized by Reason).
   pattern, re-tested against the public repo) and README wording updated
   accordingly (no GitHub account required).
 
-## 2026-12-26: hyprtoolkit 0.9 ABI repair (in progress)
+## 2026-12-26: hyprtoolkit 0.9 ABI repair (complete)
 
 - Problem: Fedora 45 COPR lionheartp/Hyprland now ships hyprtoolkit 0.9.0
   (libhyprtoolkit.so.9); the only published release rpm-0.1.0-20261219.fc45
@@ -59,31 +59,47 @@ ABI change and republish a compatible RPM (mission authorized by Reason).
   hyprsm 0.1.0 compiles unmodified against hyprtoolkit 0.9.0 (no source
   patch needed); produced hyprsm-0.1.0-20261226.fc45.x86_64.rpm requiring
   libhyprtoolkit.so.9()(64bit) and libhyprutils.so.13()(64bit); `hyprsm
-  --help` exited 0; no unpackaged-file warnings. Test RPM kept at
-  /tmp/hyprsm-test-out (not published; CI publishes the real one).
+  --help` exited 0 (verified via rpm2cpio extraction); no unpackaged-file
+  warnings.
 - Workflow fix (.github/workflows/hyprsm-rpm.yml): the upstream step now
   fingerprints the resolved hyprtoolkit-devel/hyprutils-devel versions,
   records the fingerprint in each release body, and skips an existing
   commit-date release only when its recorded fingerprint matches. Otherwise
   it rebuilds with a `.N`-suffixed release (rpm-<ver>-<date>.<N>.fc45,
   Release <date>.<N>%{?dist}). Releases published before fingerprinting
-  record nothing and are rebuilt once. Inspect step now asserts the RPM
-  requires a libhyprtoolkit soname and smoke-tests `hyprsm --help`.
+  record nothing and are rebuilt once. Fingerprint comparison is
+  whitespace-normalized so the concatenated form recorded by the first
+  fingerprinted release still matches (no spurious extra rebuild).
+  Inspect step asserts the RPM requires a libhyprtoolkit soname and
+  smoke-tests `hyprsm --help` from a rpm2cpio extraction (rpmbuild cleans
+  BUILDROOT contents after packaging, so a BUILDROOT find comes up empty -
+  this caused the first CI attempt to fail at Inspect; fixed in 7488f1c).
 - hyprsm-sync.sh tag regex accepts the optional `.N` suffix; parsing and
   NVR check verified against both tag shapes. Decision logic exercised with
   mocked gh/dnf for: missing tag (build base), matching fingerprint (skip),
-  legacy release (rebuild .1), changed fingerprint (rebuild .1), and
-  existing .1/.2 (rebuild .3). All passed.
+  concatenated legacy fingerprint matching current (skip), legacy release
+  without fingerprint (rebuild .1), changed fingerprint (rebuild .1), and
+  existing .1/.2 with changed deps (rebuild .3). All passed.
 - Spec: BuildRequires floors unchanged (>= 0.8.0 satisfied by 0.9.0);
   changelog entry added. Vendored baseline tarball/spec pin unchanged
   (upstream commit unchanged).
-- Publishing path: merge to main triggers the workflow (push event), which
-  should publish rpm-0.1.0-20261219.1.fc45 with the recorded fingerprint.
-  After publish: verify RPM requires on the published asset and run
-  hyprsm-sync.sh to confirm the local mirror consumes it.
-- NOT done (separate, Reason's machine): installing/upgrading hyprsm and
-  hyprtoolkit on M A C H I N E and launching the app; local install remains
-  a separate step per mission authorization.
+- dnf5 quirk found: `dnf repoquery --qf` omits the trailing newline, so a
+  multi-spec query concatenates results onto one line (this is why the
+  published .1 release body records the fingerprint without a space). The
+  fingerprint is now built per package with explicit joins.
+- PUBLISHED: rpm-0.1.0-20261219.1.fc45 (CI run 51996953236, PR #9 merge).
+  NVR hyprsm-0.1.0-20261219.1.fc45; requires libhyprtoolkit.so.9()(64bit)
+  and libhyprutils.so.13()(64bit); body records fingerprint
+  hyprtoolkit-devel-0.9.0-1.fc45 + hyprutils-devel-0.14.5-1.fc45.
+- Local mirror verified (2026-12-26): hyprsm-sync.sh mirrored the .1
+  release (sha256 OK, NVR check OK, createrepo updated); dnf repoquery
+  shows hyprsm-0.1.0-20261219.1.fc45 available via hyprsm-private. The
+  installed package was NOT touched: still hyprsm-0.1.0-20261219.fc45 with
+  hyprtoolkit 0.8.0-2.fc45 / hyprutils 0.14.5-1.fc45 installed (consistent:
+  installed hyprsm requires .so.8, satisfied by installed hyprtoolkit 0.8).
+- Reason's upgrade path (his step, not performed here): `sudo dnf upgrade`
+  should pull hyprsm-0.1.0-20261219.1.fc45 and hyprtoolkit 0.9.0 together;
+  GUI runtime verification remains separate.
 
 ## Current owner
 
@@ -91,10 +107,9 @@ Qwen (qwen/rpm-packaging).
 
 ## Next action
 
-Land the ABI-repair commit via PR/merge to main, let CI publish
-rpm-0.1.0-20261219.1.fc45, verify its requires and the local mirror sync,
-then report to Reason. Optional cleanup (Reason's call): delete the
-superseded rpm-0.1.0-20261219.fc45 release.
+Nothing pending on the Qwen side. Reason's decision: upgrade on M A C H I N E
+(see above). Optional cleanup (Reason's call): delete the superseded
+rpm-0.1.0-20261219.fc45 release.
 
 ## Important constraints
 
