@@ -43,7 +43,7 @@ jobs:
         run: |
           dnf -y install git gh jq curl tar xz rpm-build rpmdevtools cmake gcc-c++ \
             pkgconf-pkg-config hyprtoolkit-devel hyprutils-devel \
-            libdrm-devel pixman-devel libxkbcommon-devel
+            libdrm-devel pixman-devel libxkbcommon-devel cpio
 
       - name: Checkout packaging repository
         uses: actions/checkout@v4
@@ -143,11 +143,18 @@ jobs:
           rpm -qpl "$rpmfile" | grep -Fx /usr/bin/hyprsm
           rpm -qpl "$rpmfile" | grep -Fx /usr/share/applications/hyprsm.desktop
           # The RPM must require the hyprtoolkit soname it was linked against.
-          rpm -qp --requires "$rpmfile" | grep -Eq 'libhyprtoolkit\.so\.[0-9]+'
-          # Smoke test: the binary parses its arguments and exits cleanly.
-          binary=$(find /tmp/rpmbuild/BUILDROOT -type f -name hyprsm -perm -u+x -print -quit)
-          test -n "$binary"
-          "$binary" --help >/dev/null
+          # (Captured first: grep -q under pipefail can SIGPIPE rpm.)
+          requires=$(rpm -qp --requires "$rpmfile")
+          [[ "$requires" == *libhyprtoolkit.so.* ]] || {
+            echo "RPM does not require libhyprtoolkit" >&2
+            exit 1
+          }
+          # Smoke test: extract the binary from the built RPM (rpmbuild
+          # cleans BUILDROOT afterwards) and check it parses its arguments.
+          mkdir -p /tmp/smoke && cd /tmp/smoke
+          rpm2cpio "$rpmfile" | cpio -idm --quiet
+          ./usr/bin/hyprsm --help >/dev/null
+          cd - >/dev/null
           sha256sum "$rpmfile" > "$rpmfile.sha256"
 
       - name: Publish private tagged release
