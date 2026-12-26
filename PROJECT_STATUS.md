@@ -3,6 +3,8 @@
 ## Current milestone
 
 RPM packaging of hyprsm 0.1.0 plus update automation (branch qwen/rpm-packaging).
+Active work (2026-12-26): repair update automation for the hyprtoolkit 0.9
+ABI change and republish a compatible RPM (mission authorized by Reason).
 
 ## Last known-good state
 
@@ -44,14 +46,55 @@ RPM packaging of hyprsm 0.1.0 plus update automation (branch qwen/rpm-packaging)
   pattern, re-tested against the public repo) and README wording updated
   accordingly (no GitHub account required).
 
+## 2026-12-26: hyprtoolkit 0.9 ABI repair (in progress)
+
+- Problem: Fedora 45 COPR lionheartp/Hyprland now ships hyprtoolkit 0.9.0
+  (libhyprtoolkit.so.9); the only published release rpm-0.1.0-20261219.fc45
+  requires libhyprtoolkit.so.8. The workflow skipped rebuilds whenever the
+  commit-date release tag existed, so dependency bumps were silently ignored.
+- Evidence gathered: latest upstream commit is still 6e13e7e (2026-12-19);
+  COPR resolves hyprtoolkit-devel 0.9.0-1.fc45 and hyprutils-devel
+  0.14.5-1.fc45 (repoquery in a fedora:45 container).
+- Local CI-equivalent container build (podman fedora:45 + COPR, 2026-12-26):
+  hyprsm 0.1.0 compiles unmodified against hyprtoolkit 0.9.0 (no source
+  patch needed); produced hyprsm-0.1.0-20261226.fc45.x86_64.rpm requiring
+  libhyprtoolkit.so.9()(64bit) and libhyprutils.so.13()(64bit); `hyprsm
+  --help` exited 0; no unpackaged-file warnings. Test RPM kept at
+  /tmp/hyprsm-test-out (not published; CI publishes the real one).
+- Workflow fix (.github/workflows/hyprsm-rpm.yml): the upstream step now
+  fingerprints the resolved hyprtoolkit-devel/hyprutils-devel versions,
+  records the fingerprint in each release body, and skips an existing
+  commit-date release only when its recorded fingerprint matches. Otherwise
+  it rebuilds with a `.N`-suffixed release (rpm-<ver>-<date>.<N>.fc45,
+  Release <date>.<N>%{?dist}). Releases published before fingerprinting
+  record nothing and are rebuilt once. Inspect step now asserts the RPM
+  requires a libhyprtoolkit soname and smoke-tests `hyprsm --help`.
+- hyprsm-sync.sh tag regex accepts the optional `.N` suffix; parsing and
+  NVR check verified against both tag shapes. Decision logic exercised with
+  mocked gh/dnf for: missing tag (build base), matching fingerprint (skip),
+  legacy release (rebuild .1), changed fingerprint (rebuild .1), and
+  existing .1/.2 (rebuild .3). All passed.
+- Spec: BuildRequires floors unchanged (>= 0.8.0 satisfied by 0.9.0);
+  changelog entry added. Vendored baseline tarball/spec pin unchanged
+  (upstream commit unchanged).
+- Publishing path: merge to main triggers the workflow (push event), which
+  should publish rpm-0.1.0-20261219.1.fc45 with the recorded fingerprint.
+  After publish: verify RPM requires on the published asset and run
+  hyprsm-sync.sh to confirm the local mirror consumes it.
+- NOT done (separate, Reason's machine): installing/upgrading hyprsm and
+  hyprtoolkit on M A C H I N E and launching the app; local install remains
+  a separate step per mission authorization.
+
 ## Current owner
 
 Qwen (qwen/rpm-packaging).
 
 ## Next action
 
-Nothing pending on the Qwen side. Optional cleanup: delete superseded
-releases v0.1.0 and rpm-0.1.0-6e13e7e-1.fc45 (now publicly visible).
+Land the ABI-repair commit via PR/merge to main, let CI publish
+rpm-0.1.0-20261219.1.fc45, verify its requires and the local mirror sync,
+then report to Reason. Optional cleanup (Reason's call): delete the
+superseded rpm-0.1.0-20261219.fc45 release.
 
 ## Important constraints
 

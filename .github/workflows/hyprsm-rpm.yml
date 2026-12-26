@@ -66,19 +66,47 @@ jobs:
             "https://github.com/hyprwm/hyprsm/archive/$commit.tar.gz"
           version=$(tar -xzOf /tmp/hyprsm-src.tar.gz "hyprsm-$commit/VERSION" | tr -d '[:space:]')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          release_tag="rpm-$version-$rpm_release.fc45"
-          if [[ "${{ github.event_name }}" != "pull_request" ]] && gh release view "$release_tag" >/dev/null 2>&1; then
-            echo "already_published=true" >> "$GITHUB_OUTPUT"
-            echo "Commit $short already published as $release_tag"
-          else
-            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          # Dependency fingerprint: the built RPM's ABI requirements follow the
+          # hyprtoolkit/hyprutils versions resolved from the enabled repos (the
+          # lionheartp COPR). A bump of either usually changes the sonames the
+          # RPM requires, so an existing release for this commit must be
+          # rebuilt even though its tag already exists.
+          fingerprint=$(dnf repoquery --qf '%{name}-%{version}-%{release}' \
+            --latest-limit=1 hyprtoolkit-devel hyprutils-devel | sort | tr '\n' ' ' | sed 's/ $//')
+          [[ -n "$fingerprint" ]] || { echo "Could not resolve dependency versions" >&2; exit 1; }
+          base_tag="rpm-$version-$rpm_release.fc45"
+          release_tag=$base_tag
+          rpm_release_full=$rpm_release
+          already_published=false
+          if [[ "${{ github.event_name }}" != "pull_request" ]] && gh release view "$base_tag" >/dev/null 2>&1; then
+            # Skip only when the existing release recorded the same dependency
+            # fingerprint; otherwise rebuild with a .N release suffix. Releases
+            # published before fingerprinting recorded nothing, so they are
+            # rebuilt once to pick up current dependencies.
+            # Non-anchored match: the fingerprint line is indented inside the
+            # YAML block scalar, so it carries leading spaces in the notes body.
+            recorded=$(gh release view "$base_tag" --json body --jq .body | sed -n 's/.*Dependency fingerprint: //p')
+            if [[ "$recorded" == "$fingerprint" ]]; then
+              already_published=true
+              echo "Commit $short already published as $base_tag with unchanged dependencies"
+            else
+              n=1
+              while gh release view "rpm-$version-$rpm_release.$n.fc45" >/dev/null 2>&1; do n=$((n+1)); done
+              release_tag="rpm-$version-$rpm_release.$n.fc45"
+              rpm_release_full="$rpm_release.$n"
+              echo "Commit $short published as $base_tag but dependencies changed; rebuilding as $release_tag"
+            fi
           fi
+          echo "already_published=$already_published" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "short=$short" >> "$GITHUB_OUTPUT"
           echo "date=$date" >> "$GITHUB_OUTPUT"
           echo "rpm_release=$rpm_release" >> "$GITHUB_OUTPUT"
+          echo "rpm_release_full=$rpm_release_full" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base_tag=$base_tag" >> "$GITHUB_OUTPUT"
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Prepare spec and source
         if: steps.upstream.outputs.already_published == 'false'
@@ -91,11 +119,11 @@ jobs:
               -e "s/^%global shortcommit .*/%global shortcommit ${{ steps.upstream.outputs.short }}/" \
               -e "s/^%global commitdate .*/%global commitdate ${{ steps.upstream.outputs.date }}/" \
               -e "s/^Version: .*/Version:        ${{ steps.upstream.outputs.version }}/" \
-              -e "s/^Release: .*/Release:        ${{ steps.upstream.outputs.rpm_release }}%{?dist}/" \
+              -e "s/^Release: .*/Release:        ${{ steps.upstream.outputs.rpm_release_full }}%{?dist}/" \
               hyprsm.spec > /tmp/rpmbuild/SPECS/hyprsm.spec
           grep -F "%global commit ${{ steps.upstream.outputs.commit }}" /tmp/rpmbuild/SPECS/hyprsm.spec
           grep -F "Version:        ${{ steps.upstream.outputs.version }}" /tmp/rpmbuild/SPECS/hyprsm.spec
-          grep -F "Release:        ${{ steps.upstream.outputs.rpm_release }}%{?dist}" /tmp/rpmbuild/SPECS/hyprsm.spec
+          grep -F "Release:        ${{ steps.upstream.outputs.rpm_release_full }}%{?dist}" /tmp/rpmbuild/SPECS/hyprsm.spec
 
       - name: Build RPM
         if: steps.upstream.outputs.already_published == 'false'
@@ -114,6 +142,12 @@ jobs:
           test -n "$rpmfile"
           rpm -qpl "$rpmfile" | grep -Fx /usr/bin/hyprsm
           rpm -qpl "$rpmfile" | grep -Fx /usr/share/applications/hyprsm.desktop
+          # The RPM must require the hyprtoolkit soname it was linked against.
+          rpm -qp --requires "$rpmfile" | grep -Eq 'libhyprtoolkit\.so\.[0-9]+'
+          # Smoke test: the binary parses its arguments and exits cleanly.
+          binary=$(find /tmp/rpmbuild/BUILDROOT -type f -name hyprsm -perm -u+x -print -quit)
+          test -n "$binary"
+          "$binary" --help >/dev/null
           sha256sum "$rpmfile" > "$rpmfile.sha256"
 
       - name: Publish private tagged release
@@ -127,5 +161,6 @@ jobs:
           rpmfile=$(find /tmp/rpmbuild/RPMS -name 'hyprsm-[0-9]*.x86_64.rpm' -print -quit)
           gh release create "${{ steps.upstream.outputs.release_tag }}" "$rpmfile" "$rpmfile.sha256" \
             --title "hyprsm ${{ steps.upstream.outputs.version }} RPM (Fedora 45 private RPM)" \
-            --notes "Private Fedora 45 RPM built from upstream commit ${{ steps.upstream.outputs.short }} (${{ steps.upstream.outputs.date }}). Unsigned." \
+            --notes "Fedora 45 RPM built from upstream commit ${{ steps.upstream.outputs.short }} (${{ steps.upstream.outputs.date }}). Unsigned.
+            Dependency fingerprint: ${{ steps.upstream.outputs.fingerprint }}" \
             --latest

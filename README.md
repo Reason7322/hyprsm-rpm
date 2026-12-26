@@ -96,14 +96,15 @@ sudo dnf upgrade
 
 - Tracks the **newest upstream `main` commit**; hyprsm has no release tags to chase.
 - Stamps the RPM release number with the **upstream commit date** (`YYYYMMDD`), so every published build has a strictly newer NVR and DNF can upgrade it. At most one release per upstream version per day.
+- Records the **hyprtoolkit/hyprutils dependency versions** used for each build. If the COPR bumps either, the workflow rebuilds the same commit-date with a `.N`-suffixed release instead of silently skipping it.
 - Builds **Fedora 45 x86_64** RPMs in a GitHub Actions container. `hyprtoolkit-devel` comes from the public `lionheartp/Hyprland` COPR — it is not in official Fedora repositories.
-- Publishes successful builds as **private GitHub releases** with a SHA-256 sidecar, after package-content checks, and skips commits that are already published.
+- Publishes successful builds as **public GitHub releases** with a SHA-256 sidecar, after package-content checks, and skips commits that are already published with unchanged dependencies.
 - Supplies a local mirroring script plus DNF and systemd templates so normal Fedora upgrades can install newer packages.
 
 ## How releases are produced
 
 1. GitHub Actions checks the newest upstream hyprsm commit daily (05:47 UTC), on demand via `workflow_dispatch`, and on pushes/PRs to this repository.
-2. If `rpm-<version>-<date>.fc45` for that commit is not published yet, it downloads the exact commit tarball and pins the spec to the commit, its date, and the version from upstream's `VERSION` file.
+2. It downloads the exact commit tarball and pins the spec to the commit, its date, and the version from upstream's `VERSION` file. If a release for that commit-date already exists, it is reused only when its recorded `hyprtoolkit`/`hyprutils` dependency fingerprint matches the current one; otherwise the workflow rebuilds with a `.N`-suffixed release (e.g. `rpm-0.1.0-20261219.fc45.1`).
 3. A Fedora 45 container compiles the RPM against the hyprtoolkit/hyprutils/libdrm/pixman/xkbcommon development packages.
 4. Once the build and package-content checks pass, the RPM and its SHA-256 checksum are published as a private release, for example `rpm-0.1.0-20261219.fc45`.
 5. Computers using the optional local mirror fetch the latest published RPM and make it visible to DNF.
@@ -127,7 +128,7 @@ sudo dnf upgrade
 - Currently built for **Fedora 45 x86_64 only**; other Fedora versions need separate builds and testing.
 - The local DNF repo uses **`gpgcheck=0`**. RPMs are **not GPG-signed**. The sync script checks the package against a SHA-256 checksum published alongside it, but this does **not** provide independent publisher authentication. Use at your own discretion.
 - `hyprtoolkit-devel` comes from a **third-party COPR** (`lionheartp/Hyprland`), not official Fedora repositories; changes there can break builds.
-- At most one build per upstream version per day (date-based release numbers); multiple upstream commits on the same day share a single build.
+- At most one build per upstream version per day (date-based release numbers); multiple upstream commits on the same day share a single build. Dependency (hyprtoolkit/hyprutils) bumps add one `.N`-suffixed rebuild for the affected commit-date.
 - New upstream commits may introduce build failures or runtime regressions. A successful automated build is not proof that all application features were tested (0.1.0 was manually installed and launched by the owner; later builds have only automated checks).
 
 ## Upstream project

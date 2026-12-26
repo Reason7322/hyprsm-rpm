@@ -47,5 +47,9 @@ history graphs.
 %{_datadir}/applications/%{name}.desktop
 
 %changelog
+* Sat Dec 26 2026 Qwen <qwen@local> - 0.1.0-20261226
+- Rebuilt against hyprtoolkit 0.9.0 (libhyprtoolkit.so.9) from the
+  lionheartp/Hyprland COPR; CI now records dependency fingerprints and
+  rebuilds an existing commit's release when they change.
 * Sat Dec 19 2026 Qwen <qwen@local> - 0.1.0-1
 - Initial RPM package of hyprsm 0.1.0, pinned to upstream commit 6e13e7e.
